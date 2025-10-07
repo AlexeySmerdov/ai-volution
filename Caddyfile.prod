@@ -1,0 +1,93 @@
+# Продакшен конфигурация Caddy для LMS
+# Скопируйте этот файл как Caddyfile при деплое
+
+{$DOMAIN} {
+    # Включаем автоматический HTTPS
+    tls {
+        protocols tls1.2 tls1.3
+        # Для кастомных сертификатов раскомментируйте:
+        # cert_file /path/to/cert.pem
+        # key_file /path/to/key.pem
+    }
+
+    # Логирование в JSON формате для лучшего анализа
+    log {
+        output file /var/log/caddy/access.log {
+            roll_size 10mb
+            roll_keep 5
+        }
+        format json
+    }
+
+    # Безопасность: скрываем версию сервера
+    header Server ""
+
+    # Обработка статических файлов с кэшированием
+    @static {
+        path_regexp static \.(js|css|png|jpg|jpeg|gif|ico|svg|woff|woff2|ttf|eot)$
+    }
+    handle @static {
+        header Cache-Control "public, max-age=31536000, immutable"
+        header X-Content-Type-Options "nosniff"
+    }
+
+    # Основное приложение Next.js
+    handle {
+        reverse_proxy {$NEXTJS_HOST}:3000 {
+            header_up Host {upstream_hostport}
+            header_up X-Real-IP {remote}
+            header_up X-Forwarded-For {remote}
+            header_up X-Forwarded-Proto {scheme}
+            header_up X-Forwarded-Host {host}
+
+            # Таймауты
+            fail_duration 10s
+            health_uri /api/health
+            health_interval 30s
+            health_timeout 10s
+        }
+    }
+
+    # Защита от распространенных атак
+    header {
+        # Безопасность заголовков
+        X-Frame-Options "DENY"
+        X-Content-Type-Options "nosniff"
+        X-XSS-Protection "1; mode=block"
+        Referrer-Policy "strict-origin-when-cross-origin"
+
+        # Убираем лишние заголовки
+        -Server
+    }
+}
+
+# Поддомен для админ панели PocketBase
+pocketbase.{$DOMAIN} {
+    tls {
+        protocols tls1.2 tls1.3
+    }
+
+    log {
+        output file /var/log/caddy/pocketbase.log {
+            roll_size 10mb
+            roll_keep 3
+        }
+        format json
+    }
+
+    # Ограничение доступа к админ панели (опционально)
+    # handle /_/ {
+    #     request_header X-Real-IP {remote}
+    #     reverse_proxy {$POCKETBASE_HOST}:8090
+    # }
+
+    handle {
+        reverse_proxy {$POCKETBASE_HOST}:8090 {
+            header_up Host {upstream_hostport}
+            header_up X-Real-IP {remote}
+            header_up X-Forwarded-For {remote}
+            header_up X-Forwarded-Proto {scheme}
+            header_up X-Forwarded-Host {host}
+        }
+    }
+}

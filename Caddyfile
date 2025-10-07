@@ -1,0 +1,50 @@
+your-domain.com {
+    # Включаем автоматический HTTPS
+    tls {
+        protocols tls1.2 tls1.3
+    }
+
+    # Логирование
+    log {
+        output file /var/log/caddy/access.log
+        format console
+    }
+
+    # Обработка статических файлов с кэшированием
+    @static {
+        path *.js *.css *.png *.jpg *.jpeg *.gif *.ico *.svg *.woff *.woff2 *.ttf *.eot
+    }
+    handle @static {
+        header Cache-Control "public, max-age=31536000, immutable"
+    }
+
+    # Next.js приложение на порту 3000
+    reverse_proxy localhost:3000 {
+        header_up Host {host}
+        header_up X-Real-IP {remote}
+        header_up X-Forwarded-For {remote}
+        header_up X-Forwarded-Proto {scheme}
+        header_up X-Forwarded-Host {host}
+    }
+}
+
+# Отдельный блок для PocketBase админ панели и API
+pocketbase.your-domain.com {
+    tls {
+        protocols tls1.2 tls1.3
+    }
+
+    log {
+        output file /var/log/caddy/pocketbase.log
+        format console
+    }
+
+    # Прокси на PocketBase
+    reverse_proxy localhost:8090 {
+        header_up Host {host}
+        header_up X-Real-IP {remote}
+        header_up X-Forwarded-For {remote}
+        header_up X-Forwarded-Proto {scheme}
+        header_up X-Forwarded-Host {host}
+    }
+}
