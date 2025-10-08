@@ -1,21 +1,8 @@
-﻿stages:
-  - deploy
-
-variables:
-  SERVER_IP: "84.54.31.206"
-  DEPLOY_USER: "root"
-  DEPLOY_PATH: "/var/www/lms"
+﻿stages: [deploy]
 
 deploy:
   stage: deploy
-  image: alpine:3.20
-  only:
-    - master
-  before_script:
-    - apk add --no-cache openssh-client git
-    - eval 
-    - echo "" | tr -d "" | ssh-add -
-    - mkdir -p ~/.ssh
-    - ssh-keyscan -H  >> ~/.ssh/known_hosts
+  rules:
+    - if: ' == "master"'
   script:
-    - ssh @ "set -e; cd  && git fetch --all && git reset --hard origin/master && npm ci && npm run build && (pm2 start /var/www/lms/node_modules/.bin/next --name lms-web -- start -p 3010 -H 127.0.0.1 || pm2 restart lms-web) && pm2 save"
+    - echo OK
